@@ -1,0 +1,27 @@
+[Unit]
+Description=SQM Web Dashboard — CAKE Smart Queue Management
+Documentation=https://github.com/anomalyco/sqm-dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gabri
+Group=gabri
+WorkingDirectory=/home/gabri/sqm-dashboard
+ExecStart=/usr/bin/python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --log-level info
+Restart=on-failure
+RestartSec=5
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+Environment=SQM_CONFIG_DIR=/home/gabri/sqm-dashboard
+Environment=SQM_HOST=0.0.0.0
+Environment=SQM_PORT=8000
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sqm-dashboard
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+version: "3.3"
+
+services:
+  sqm-dashboard:
+    build: .
+    container_name: sqm-dashboard
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ./data:/app/data
+      - /sys/class/net:/sys/class/net:ro
+      - /lib/modules:/lib/modules:ro
+    environment:
+      - SQM_HOST=0.0.0.0
+      - SQM_PORT=8000
+      - SQM_LOG_LEVEL=info
+      - SQM_CONFIG_DIR=/app/data
+    restart: unless-stopped
