@@ -130,7 +130,7 @@ The fastest path to a working SQM router on your Jetson Nano:
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/YOUR_USERNAME/sqm-dashboard.git
+git clone https://github.com/borelg/sqm-dashboard.git
 cd sqm-dashboard
 
 # 2. Build and install the CAKE kernel module
@@ -480,7 +480,7 @@ This avoids the need for Intermediate Functional Block (`ifb`) virtual interface
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+This project is licensed under the GPL3.0 License. See [LICENSE](LICENSE) for details.
 
 ---
 
