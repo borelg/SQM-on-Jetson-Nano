@@ -390,12 +390,18 @@ iface ${wan_iface} inet static
     netmask 255.255.255.0
     gateway 192.168.1.1
     dns-nameservers 1.1.1.1 8.8.8.8
+    post-up ethtool -K ${wan_iface} tso off gso off gro off 2>/dev/null || true
+    post-up ethtool -K ${wan_iface} rx off tx off 2>/dev/null || true
+    post-up ethtool --set-ring ${wan_iface} rx 512 tx 512 2>/dev/null || true
 
 # LAN interface — connected to home switch
 auto ${lan_iface}
 iface ${lan_iface} inet static
     address ${lan_ip}
     netmask 255.255.255.0
+    post-up ethtool -K ${lan_iface} tso off gso off gro off 2>/dev/null || true
+    post-up ethtool -K ${lan_iface} rx off tx off 2>/dev/null || true
+    post-up ethtool --set-ring ${lan_iface} rx 512 tx 512 2>/dev/null || true
 EOF
 
     print_ok "${interfaces_file} configured"
@@ -998,6 +1004,18 @@ EOF
     ip addr add "${lan_ip}/24" dev "$lan_iface" 2>/dev/null || true
     ip link set "$lan_iface" up 2>/dev/null || true
     print_ok "${lan_iface} reconfigured to ${lan_ip}/24"
+
+    print_step "Disabling NIC offloading on ${wan_iface} (critical for CAKE)..."
+    ethtool -K "$wan_iface" tso off gso off gro off 2>/dev/null || true
+    ethtool -K "$wan_iface" rx off tx off 2>/dev/null || true
+    ethtool --set-ring "$wan_iface" rx 512 tx 512 2>/dev/null || true
+    print_ok "${wan_iface} offloading disabled"
+
+    print_step "Disabling NIC offloading on ${lan_iface} (critical for CAKE)..."
+    ethtool -K "$lan_iface" tso off gso off gro off 2>/dev/null || true
+    ethtool -K "$lan_iface" rx off tx off 2>/dev/null || true
+    ethtool --set-ring "$lan_iface" rx 512 tx 512 2>/dev/null || true
+    print_ok "${lan_iface} offloading disabled"
 
     sleep 2
 

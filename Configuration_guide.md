@@ -619,7 +619,72 @@ sudo netfilter-persistent save
 
 ---
 
-## 10. Troubleshooting Checklist
+## 10. NIC Offloading — Critical for CAKE Performance
+
+**If you skip this section, CAKE will NOT work properly.** You will see Bufferbloat grades of B or C instead of A+.
+
+### Why offloading breaks CAKE
+
+Linux NIC drivers enable **TSO** (TCP Segmentation Offload), **GSO** (Generic Segmentation Offload), and **GRO** (Generic Receive Offload) by default. These features batch packets into large 64KB segments before handing them to the driver. This is great for throughput on a normal host, but **disastrous for a router running CAKE**:
+
+- **TSO/GSO on egress**: The kernel passes a single 64KB segment to the NIC. CAKE sees it as one "packet" and schedules it. The NIC then splits it into ~44 individual MTU-sized packets and transmits them all in a burst — completely bypassing CAKE's pacing.
+- **GRO on ingress**: Incoming packets are merged into large chunks before being forwarded. CAKE on the egress side then sees oversized segments, not individual packets, making per-flow fairness and bandwidth calculations inaccurate.
+- **Ethernet flow control (pause frames)**: If the NIC receives a PAUSE frame from the modem, it buffers packets instead of dropping them. CAKE needs drops to signal TCP to slow down — if the NIC buffers instead, Bufferbloat returns.
+
+### How to disable offloading
+
+The setup script (`sqm_network_setup.sh`) and `sqm_ctl.sh` now handle this automatically. But if you need to do it manually:
+
+```bash
+# Disable TSO, GSO, GRO on both interfaces
+sudo ethtool -K eth0 tso off gso off gro off
+sudo ethtool -K enx001122334455 tso off gso off gro off
+
+# Disable RX/TX checksum offloading (some NICs need this too)
+sudo ethtool -K eth0 rx off tx off
+sudo ethtool -K enx001122334455 rx off tx off
+
+# Reduce ring buffer sizes (smaller buffers = less driver-level bloat)
+sudo ethtool --set-ring eth0 rx 512 tx 512
+sudo ethtool --set-ring enx001122334455 rx 512 tx 512
+```
+
+### Make it persistent across reboots
+
+Add `post-up` commands to `/etc/network/interfaces` (the setup script does this automatically):
+
+```
+iface eth0 inet static
+    address 192.168.1.32
+    netmask 255.255.255.0
+    gateway 192.168.1.1
+    post-up ethtool -K eth0 tso off gso off gro off 2>/dev/null || true
+    post-up ethtool -K eth0 rx off tx off 2>/dev/null || true
+    post-up ethtool --set-ring eth0 rx 512 tx 512 2>/dev/null || true
+
+iface enx001122334455 inet static
+    address 192.168.2.1
+    netmask 255.255.255.0
+    post-up ethtool -K enx001122334455 tso off gso off gro off 2>/dev/null || true
+    post-up ethtool -K enx001122334455 rx off tx off 2>/dev/null || true
+    post-up ethtool --set-ring enx001122334455 rx 512 tx 512 2>/dev/null || true
+```
+
+### Verify offloading is disabled
+
+```bash
+ethtool -k eth0 | grep -E "tcp-segmentation|generic-segmentation|generic-receive"
+# All should say "off"
+
+ethtool -k enx001122334455 | grep -E "tcp-segmentation|generic-segmentation|generic-receive"
+# All should say "off"
+```
+
+> **Performance note:** Disabling offloading reduces maximum throughput by ~10-15% on Gigabit links because the CPU must now handle segmentation. This is irrelevant for 5G FWA (typically 50-300 Mbps) — the CPU overhead is negligible. For CAKE to work correctly, the kernel MUST see individual packets, not batches.
+
+---
+
+## 11. Troubleshooting Checklist
 
 ### No internet from LAN devices
 
@@ -671,6 +736,14 @@ tc -s qdisc show dev enx001122334455
 
 # 3. Verify the sch_cake module is loaded
 lsmod | grep sch_cake
+
+# 4. MOST IMPORTANT: Verify NIC offloading is DISABLED
+# If these show "on", CAKE cannot pace packets correctly
+ethtool -k eth0 | grep -E "tcp-segmentation|generic-segmentation|generic-receive"
+ethtool -k enx001122334455 | grep -E "tcp-segmentation|generic-segmentation|generic-receive"
+# All must be "off" — if not, run:
+#   sudo ethtool -K eth0 tso off gso off gro off
+#   sudo ethtool -K enx001122334455 tso off gso off gro off
 ```
 
 ### Cannot access the SQM Dashboard
@@ -688,7 +761,7 @@ curl http://127.0.0.1:8000/api/health
 
 ---
 
-## 11. Complete Setup Order (Step-by-Step Checklist)
+## 12. Complete Setup Order (Step-by-Step Checklist)
 
 1. **NX200:** Connect and verify internet works. Note its LAN IP (192.168.1.1).
 2. **NX200:** Add DHCP reservation for Jetson's eth0 MAC → 192.168.1.32 (optional safety net).

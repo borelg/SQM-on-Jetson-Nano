@@ -6,6 +6,7 @@ set -euo pipefail
 
 TC="/usr/sbin/tc"
 MODPROBE="/sbin/modprobe"
+ETHTOOL="/usr/sbin/ethtool"
 
 validate_iface() {
     local iface="$1"
@@ -20,6 +21,15 @@ validate_bandwidth() {
     if [[ ! "$bw" =~ ^[0-9]+$ ]] || [ "$bw" -lt 1 ] || [ "$bw" -gt 10000 ]; then
         echo "ERROR: bandwidth out of range (1-10000): $bw" >&2
         return 1
+    fi
+}
+
+disable_offloading() {
+    local iface="$1"
+    if [ -x "$ETHTOOL" ]; then
+        "$ETHTOOL" -K "$iface" tso off gso off gro off 2>/dev/null || true
+        "$ETHTOOL" -K "$iface" rx off tx off 2>/dev/null || true
+        "$ETHTOOL" --set-ring "$iface" rx 512 tx 512 2>/dev/null || true
     fi
 }
 
@@ -40,6 +50,9 @@ cmd_apply() {
     fi
 
     "$MODPROBE" sch_cake 2>/dev/null || true
+
+    disable_offloading "$wan_iface"
+    disable_offloading "$lan_iface"
 
     "$TC" qdisc replace dev "$wan_iface" root cake bandwidth "${upload_mbit}mbit" besteffort wash \
         2>&1 || { echo "ERROR: failed to apply upload rule on $wan_iface" >&2; return 1; }

@@ -164,6 +164,9 @@ class SQMManager:
                     raise SQMError(f"Failed to load sch_cake: {err}")
                 self._cake_loaded = True
 
+            await self._disable_offloading(wan_iface)
+            await self._disable_offloading(lan_iface)
+
             if self._use_helper():
                 await self._apply_via_helper(
                     wan_iface, lan_iface, upload_mbit, download_mbit
@@ -172,6 +175,19 @@ class SQMManager:
                 await self._apply_direct(
                     wan_iface, lan_iface, upload_mbit, download_mbit, cake_options
                 )
+
+    async def _disable_offloading(self, iface: str) -> None:
+        if not Path(ETHTOOL_BINARY).is_file():
+            return
+        for args in [
+            [ETHTOOL_BINARY, "-K", iface, "tso", "off", "gso", "off", "gro", "off"],
+            [ETHTOOL_BINARY, "-K", iface, "rx", "off", "tx", "off"],
+            [ETHTOOL_BINARY, "--set-ring", iface, "rx", "512", "tx", "512"],
+        ]:
+            try:
+                await self._run(args, timeout=5.0)
+            except Exception:
+                pass
 
     async def _apply_via_helper(
         self,
