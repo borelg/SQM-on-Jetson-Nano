@@ -22,7 +22,7 @@ ETHTOOL_BINARY = os.environ.get(
 )
 SYS_NET = Path(os.environ.get("SYS_NET_PATH", "/sys/class/net"))
 
-IFACE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,14}$")
+IFACE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 BANDWIDTH_PATTERN = re.compile(r"^\d+$")
 
 

@@ -490,6 +490,9 @@ configure_firewall() {
         iptables -C INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT 2>/dev/null || \
             iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT
 
+        iptables -C INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || \
+            iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT
+
         iptables -C INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT 2>/dev/null || \
             iptables -A INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT
 
@@ -516,6 +519,7 @@ configure_firewall() {
         iptables -D INPUT -i "$wan_iface" -m state --state ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
         iptables -D INPUT -i "$lan_iface" -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
         iptables -D INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
+        iptables -D INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || true
         iptables -D INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT 2>/dev/null || true
         iptables -D INPUT -i "$lan_iface" -p udp --dport 67 -j ACCEPT 2>/dev/null || true
         iptables -D INPUT -i "$lan_iface" -p udp --dport 53 -j ACCEPT 2>/dev/null || true
@@ -591,8 +595,7 @@ DNSMASQ_HEADER
         echo "dhcp-option=3,${lan_ip}" >> "$dm_conf"
         echo "" >> "$dm_conf"
         echo "# DNS servers for clients" >> "$dm_conf"
-        echo "dhcp-option=6,${dns1}" >> "$dm_conf"
-        echo "dhcp-option=6,${dns2}" >> "$dm_conf"
+        echo "dhcp-option=6,${dns1},${dns2}" >> "$dm_conf"
         echo "" >> "$dm_conf"
         echo "# DNS forwarders" >> "$dm_conf"
         echo "server=${dns1}" >> "$dm_conf"

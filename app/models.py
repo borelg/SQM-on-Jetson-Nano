@@ -2,7 +2,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 import re
 
-IFACE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,14}$")
+IFACE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 
 
 class InterfaceInfo(BaseModel):

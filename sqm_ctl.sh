@@ -9,8 +9,8 @@ MODPROBE="/sbin/modprobe"
 
 validate_iface() {
     local iface="$1"
-    if [[ ! "$iface" =~ ^[a-z][a-z0-9_]{0,14}$ ]]; then
-        echo "ERROR: invalid interface name: $iface" >&2
+    if [[ ! "$iface" =~ ^[a-z][a-z0-9_]{0,29}$ ]]; then
+        echo "ERROR: invalid interface name: $iface (must match ^[a-z][a-z0-9_]{0,29}$)" >&2
         return 1
     fi
 }

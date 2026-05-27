@@ -58,7 +58,9 @@ def create_app() -> FastAPI:
     app.state.sqm = AppState(config_mgr, sqm_mgr, prereqs)
 
     allowed_origins = os.environ.get(
-        "SQM_CORS_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000"
+        "SQM_CORS_ORIGINS",
+        "http://127.0.0.1:8000,http://localhost:8000,"
+        "http://192.168.1.32:8000,http://192.168.2.1:8000",
     )
     origins = [o.strip() for o in allowed_origins.split(",") if o.strip()]
 
