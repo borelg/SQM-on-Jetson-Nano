@@ -478,56 +478,34 @@ configure_firewall() {
     if [ "$enable" = "true" ]; then
         print_step "Applying basic firewall rules..."
 
-        iptables -C INPUT -m state --state INVALID -j DROP 2>/dev/null || \
-            iptables -A INPUT -m state --state INVALID -j DROP
+        iptables -F INPUT
 
-        iptables -C INPUT -i "$wan_iface" -m state --state ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$wan_iface" -m state --state ESTABLISHED,RELATED -j ACCEPT
+        iptables -A INPUT -m state --state INVALID -j DROP
 
-        iptables -C INPUT -i "$lan_iface" -p tcp --dport 22 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p tcp --dport 22 -j ACCEPT
+        iptables -A INPUT -i "$wan_iface" -m state --state ESTABLISHED,RELATED -j ACCEPT
 
-        iptables -C INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p tcp --dport 22 -j ACCEPT
+        iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT
 
-        iptables -C INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT
+        iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p icmp --icmp-type echo-request -j ACCEPT
 
-        iptables -C INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT
+        iptables -A INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 8000 -j ACCEPT
 
-        iptables -C INPUT -i "$lan_iface" -p udp --dport 67 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p udp --dport 67 -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p udp --dport 67 -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p udp --dport 53 -j ACCEPT
+        iptables -A INPUT -i "$lan_iface" -p tcp --dport 53 -j ACCEPT
 
-        iptables -C INPUT -i "$lan_iface" -p udp --dport 53 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p udp --dport 53 -j ACCEPT
-
-        iptables -C INPUT -i "$lan_iface" -p tcp --dport 53 -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p tcp --dport 53 -j ACCEPT
-
-        iptables -C INPUT -i "$lan_iface" -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || \
-            iptables -A INPUT -i "$lan_iface" -p icmp --icmp-type echo-request -j ACCEPT
-
-        iptables -C INPUT -i "$wan_iface" -j DROP 2>/dev/null || \
-            iptables -A INPUT -i "$wan_iface" -j DROP
+        iptables -A INPUT -i "$wan_iface" -j DROP
 
         print_ok "Firewall rules applied"
     else
         print_step "Removing firewall rules..."
 
-        iptables -D INPUT -m state --state INVALID -j DROP 2>/dev/null || true
-        iptables -D INPUT -i "$wan_iface" -m state --state ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$wan_iface" -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$wan_iface" -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p tcp --dport 8000 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p udp --dport 67 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p udp --dport 53 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p tcp --dport 53 -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$lan_iface" -p icmp --icmp-type echo-request -j ACCEPT 2>/dev/null || true
-        iptables -D INPUT -i "$wan_iface" -j DROP 2>/dev/null || true
+        iptables -F INPUT
 
-        print_ok "Firewall rules removed"
+        print_ok "Firewall rules removed (INPUT chain flushed)"
     fi
 
     save_iptables
@@ -694,6 +672,29 @@ collect_static_leases() {
     echo "$leases"
 }
 
+# ─── NetworkManager ─────────────────────────────────────────────────────
+
+disable_network_manager() {
+    if ! systemctl is-active NetworkManager >/dev/null 2>&1; then
+        print_ok "NetworkManager not running"
+        return 0
+    fi
+
+    print_warn "NetworkManager is running — it may override static IP configuration"
+    print_info "NetworkManager will be stopped and disabled to prevent conflicts"
+    print_info "The /etc/network/interfaces file will manage networking instead"
+
+    systemctl stop NetworkManager 2>/dev/null || true
+    systemctl disable NetworkManager 2>/dev/null || true
+
+    if systemctl is-active NetworkManager >/dev/null 2>&1; then
+        print_err "Failed to stop NetworkManager"
+        return 1
+    fi
+
+    print_ok "NetworkManager stopped and disabled"
+}
+
 # ─── sch_cake ─────────────────────────────────────────────────────────────
 
 check_cake_module() {
@@ -819,15 +820,16 @@ test_connectivity() {
 # ─── Resolv.conf fix ────────────────────────────────────────────────────
 
 fix_resolv_conf() {
-    local lan_ip="$1"
+    local wan_ip="$1"
+    local lan_ip="$2"
     local resolv="/etc/resolv.conf"
 
-    if grep -q "nameserver ${lan_ip}" "$resolv" 2>/dev/null; then
-        print_ok "resolv.conf already points to local dnsmasq"
+    if grep -q "nameserver 192.168.1.1" "$resolv" 2>/dev/null; then
+        print_ok "resolv.conf already points to NX200 DNS"
         return
     fi
 
-    print_step "Fixing resolv.conf to use local dnsmasq..."
+    print_step "Fixing resolv.conf..."
 
     if [ -L "$resolv" ]; then
         local target
@@ -841,12 +843,13 @@ fix_resolv_conf() {
 
     cat > "$resolv" <<EOF
 # Configured by sqm_network_setup.sh
+nameserver 192.168.1.1
 nameserver ${lan_ip}
 nameserver 1.1.1.1
 nameserver 8.8.8.8
 EOF
 
-    print_ok "resolv.conf updated (local dnsmasq primary, public DNS fallback)"
+    print_ok "resolv.conf updated (NX200 primary, local dnsmasq secondary, public DNS fallback)"
 }
 
 # ─── Main: SETUP ─────────────────────────────────────────────────────────
@@ -954,12 +957,13 @@ do_setup() {
     install_pkg iptables-persistent
     install_pkg dnsmasq
 
+    disable_network_manager
     configure_interfaces "$wan_iface" "$lan_iface" "$wan_ip" "$lan_ip"
     configure_ip_forwarding "true"
     configure_nat "$wan_iface" "$lan_iface" "true"
     configure_firewall "$wan_iface" "$lan_iface" "true"
     configure_dnsmasq "$lan_iface" "$lan_ip" "$dhcp_start" "$dhcp_end" "$dns1" "$dns2" "$static_leases" "true"
-    fix_resolv_conf "$lan_ip"
+    fix_resolv_conf "$wan_ip" "$lan_ip"
     ensure_cake_module
 
     # ── Save config reference ────────────────────────────────────────

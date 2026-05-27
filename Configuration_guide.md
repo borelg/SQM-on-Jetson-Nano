@@ -587,19 +587,28 @@ sudo iptables -A INPUT -m state --state INVALID -j DROP
 # Allow established/related on WAN
 sudo iptables -A INPUT -i eth0 -m state --state ESTABLISHED,RELATED -j ACCEPT
 
-# Allow SSH to Jetson from LAN only
+# Allow SSH from LAN
 sudo iptables -A INPUT -i enx001122334455 -p tcp --dport 22 -j ACCEPT
 
-# Allow SQM Dashboard from LAN only
+# Allow SSH from WAN subnet (for management from NX200 side)
+sudo iptables -A INPUT -i eth0 -s 192.168.1.0/24 -p tcp --dport 22 -j ACCEPT
+
+# Allow ping from WAN subnet
+sudo iptables -A INPUT -i eth0 -s 192.168.1.0/24 -p icmp --icmp-type echo-request -j ACCEPT
+
+# Allow ping from LAN
+sudo iptables -A INPUT -i enx001122334455 -p icmp --icmp-type echo-request -j ACCEPT
+
+# Allow SQM Dashboard from LAN
 sudo iptables -A INPUT -i enx001122334455 -p tcp --dport 8000 -j ACCEPT
+
+# Allow SQM Dashboard from WAN subnet (for setup/management before LAN is configured)
+sudo iptables -A INPUT -i eth0 -s 192.168.1.0/24 -p tcp --dport 8000 -j ACCEPT
 
 # Allow DHCP and DNS from LAN
 sudo iptables -A INPUT -i enx001122334455 -p udp --dport 67 -j ACCEPT
 sudo iptables -A INPUT -i enx001122334455 -p udp --dport 53 -j ACCEPT
 sudo iptables -A INPUT -i enx001122334455 -p tcp --dport 53 -j ACCEPT
-
-# Allow ping from LAN
-sudo iptables -A INPUT -i enx001122334455 -p icmp --icmp-type echo-request -j ACCEPT
 
 # Drop everything else on WAN
 sudo iptables -A INPUT -i eth0 -j DROP
